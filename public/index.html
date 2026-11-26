@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OmniDistro ERP Mobile</title>
+    <style>
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 75px; }
+        header { background: #1e3a8a; color: white; padding: 14px 16px; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { margin: 0; font-size: 17px; }
+powershell
+$htmlCode = @'
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OmniDistro ERP Mobile</title>
+    <style>
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { margin: 0; background: #f1f5f9; color: #0f172a; padding-bottom: 75px; }
+        header { background: #1e3a8a; color: white; padding: 14px 16px; position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { margin: 0; font-size: 17px; }
+        .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: bold; }
+        .online { background: #22c55e; color: #052e16; }
+        .offline { background: #ef4444; color: white; }
+        .container { padding: 14px; max-width: 680px; margin: auto; }
+        .card { background: white; border-radius: 10px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .card h3 { margin: 0 0 10px 0; font-size: 15px; color: #1e3a8a; }
+        label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #475569; }
+        select, input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; margin-bottom: 10px; }
+        .row { display: flex; gap: 8px; }
+        .row > div { flex: 1; }
+        button { width: 100%; padding: 11px; border: none; border-radius: 8px; font-weight: 700; font-size: 14px; cursor: pointer; }
+        .btn-primary { background: #2563eb; color: white; }
+        .btn-success { background: #16a34a; color: white; }
+        .btn-warning { background: #d97706; color: white; }
+        .alert { padding: 10px; border-radius: 8px; font-size: 13px; margin-top: 10px; display: none; }
+        .alert-info { background: #dbeafe; color: #1e40af; }
+        .alert-warn { background: #fef3c7; color: #92400e; }
+        .alert-err { background: #fee2e2; color: #991b1b; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f8fafc; color: #475569; }
+        .nav-bottom { position: fixed; bottom: 0; left: 0; right: 0; background: white; border-top: 1px solid #cbd5e1; display: flex; }
+        .nav-item { flex: 1; text-align: center; padding: 10px 4px; font-size: 11px; font-weight: 600; color: #64748b; cursor: pointer; }
+        .nav-item.active { color: #1e3a8a; border-top: 3px solid #1e3a8a; background: #eff6ff; }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <h1>OmniDistro ERP</h1>
+        <small id="compName" style="font-size:11px; opacity:0.85;">Memuat perusahaan...</small>
+    </div>
+    <span id="netStatus" class="badge online">ONLINE</span>
+</header>
+<div class="container">
+    <div id="tab-sales" class="tab-pane active">
+        <div class="card">
+            <h3>Input Sales Order (SFA Mobile)</h3>
+            <label>Pilih Toko / Outlet</label>
+            <select id="selCustomer"></select>
+            <label>Pilih Produk (Satuan Karton)</label>
+            <select id="selItem"></select>
+            <div class="row">
+                <div><label>Jumlah (Karton)</label><input type="number" id="inpQty" value="10" min="1"></div>
+                <div><label>Harga / Karton (Rp)</label><input type="number" id="inpPrice" readonly></div>
+            </div>
+            <button class="btn-primary" onclick="submitOrder()">Kirim Pesanan & Hitung Promo</button>
+            <div id="orderAlert" class="alert"></div>
+            <button id="btnApproveHold" class="btn-warning" style="display:none; margin-top:8px;" onclick="approveCreditHold()">Approve Override Credit-Hold (Manajer)</button>
+        </div>
+        <div class="card" id="offlineQueueCard" style="display:none;">
+            <h3>Antrean Offline (Belum Terkirim)</h3>
+            <div id="offlineCount" style="font-weight:bold; margin-bottom:8px;">0 pesanan tersimpan</div>
+            <button class="btn-success" onclick="syncOfflineOrders()">Sinkronisasi ke Server Sekarang</button>
+        </div>
+    </div>
+    <div id="tab-warehouse" class="tab-pane">
+        <div class="card">
+            <h3>Manifest Muat Truk (Cut-Off 10:00 Pagi)</h3>
+            <div id="loadingSheetList"></div>
+        </div>
+    </div>
+    <div id="tab-audit" class="tab-pane">
+        <div class="card">
+            <h3>Audit Pengiriman SLA Maksimal H+2</h3>
+            <table><thead><tr><th>No. DO</th><th>Toko</th><th>Status</th><th>Audit SLA</th></tr></thead><tbody id="tblSla"></tbody></table>
+        </div>
+        <div class="card">
+            <h3>Saldo Stok Gudang (Strict FEFO)</h3>
+            <table><thead><tr><th>SKU</th><th>Batch</th><th>Expired</th><th>Sisa Pcs</th></tr></thead><tbody id="tblStocks"></tbody></table>
+        </div>
+    </div>
+    <div id="tab-journal" class="tab-pane">
+        <div class="card">
+            <h3>Auto-Journaling Buku Besar</h3>
+            <table><thead><tr><th>No. Jurnal</th><th>Akun</th><th>Debit</th><th>Credit</th></tr></thead><tbody id="tblJournals"></tbody></table>
+        </div>
+    </div>
+</div>
+<div class="nav-bottom">
+    <div class="nav-item active" onclick="switchTab('sales', this)">Sales Order</div>
+    <div class="nav-item" onclick="switchTab('warehouse', this)">Gudang & Truk</div>
+    <div class="nav-item" onclick="switchTab('audit', this)">Audit H+2</div>
+    <div class="nav-item" onclick="switchTab('journal', this)">Jurnal</div>
+</div>
+<script>
+    const API_BASE = window.location.origin.startsWith('http') ? '' : 'http://192.168.2.105:3000';
+    let masterData = { customers: [], items: [], loadingSheets: [] };
+    let lastHoldSoId = null;
+
+    function updateNetBadge() {
+        const el = document.getElementById('netStatus');
+        el.textContent = navigator.onLine ? 'ONLINE' : 'OFFLINE MODE';
+        el.className = navigator.onLine ? 'badge online' : 'badge offline';
+    }
+    window.addEventListener('online', updateNetBadge);
+    window.addEventListener('offline', updateNetBadge);
+    updateNetBadge();
+
+    function switchTab(name, el) {
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        document.getElementById('tab-' + name).classList.add('active');
+        el.classList.add('active');
+        if (name === 'audit' || name === 'journal') loadAuditReports();
+        if (name === 'warehouse') loadBootstrap();
+    }
+
+    async function loadBootstrap() {
+        try {
+            const res = await fetch(API_BASE + '/api/bootstrap');
+            masterData = await res.json();
+            localStorage.setItem('omnidistro_master', JSON.stringify(masterData));
+        } catch (e) {
+            const cached = localStorage.getItem('omnidistro_master');
+            if (cached) masterData = JSON.parse(cached);
+        }
+        if (masterData.company) document.getElementById('compName').textContent = masterData.company.name;
+        document.getElementById('selCustomer').innerHTML = masterData.customers.map(c =>
+            `<option value="${c.id}">${c.code} - ${c.name} (Limit: Rp ${Number(c.credit_limit).toLocaleString('id-ID')})</option>`
+        ).join('');
+        const selItem = document.getElementById('selItem');
+        selItem.innerHTML = masterData.items.map(i =>
+            `<option value="${i.id}" data-uom="${i.ctn_uom_id}" data-price="${i.selling_price}">${i.sku} - ${i.name}</option>`
+        ).join('');
+        selItem.onchange = () => {
+            const opt = selItem.options[selItem.selectedIndex];
+            if (opt) document.getElementById('inpPrice').value = opt.dataset.price;
+        };
+        selItem.onchange();
+        document.getElementById('loadingSheetList').innerHTML = masterData.loadingSheets.map(ls => `
+            <div style="border:1px solid #e2e8f0; border-radius:8px; padding:10px; margin-bottom:10px;">
+                <div style="display:flex; justify-content:space-between;">
+                    <strong>${ls.loading_no} (${ls.vehicle_plate})</strong>
+                    <span class="badge" style="background:#e0e7ff; color:#1e3a8a;">${ls.status}</span>
+                </div>
+                <div style="font-size:12px; color:#475569; margin:4px 0;">Sopir: ${ls.driver_name} | Total DO: <strong>${ls.total_do} faktur</strong></div>
+                ${ls.status === 'LOADING' ? `<button class="btn-warning" onclick="gateOut('${ls.id}')">1. Gate-Out Jam 10:00 (Potong Stok FEFO)</button>` : ''}
+                ${ls.status === 'IN_TRANSIT' ? `<button class="btn-success" onclick="closeEod('${ls.id}')">2. Truk Pulang Sore (Close EOD & Audit H+2)</button>` : ''}
+            </div>
+        `).join('');
+        renderOfflineQueue();
+    }
+
+    async function submitOrder() {
+        const itemSel = document.getElementById('selItem');
+        const opt = itemSel.options[itemSel.selectedIndex];
+        const payload = {
+            customer_id: document.getElementById('selCustomer').value,
+            bypass_credit_hold: false,
+            lines: [{ item_id: opt.value, uom_id: opt.dataset.uom, qty: Number(document.getElementById('inpQty').value), unit_price: Number(document.getElementById('inpPrice').value) }]
+        };
+        const alertBox = document.getElementById('orderAlert');
+        document.getElementById('btnApproveHold').style.display = 'none';
+
+        if (!navigator.onLine) {
+            const q = JSON.parse(localStorage.getItem('offline_orders') || '[]');
+            q.push(payload);
+            localStorage.setItem('offline_orders', JSON.stringify(q));
+            alertBox.className = 'alert alert-warn'; alertBox.style.display = 'block';
+Gunakan kode dengan hati-hati.
+alertBox.textContent = 'Offline! Pesanan disimpan di memori HP.';
+renderOfflineQueue(); return;
+}
+try {
+const res = await fetch(API_BASE + '/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+const data = await res.json();
+if (!res.ok) throw new Error(data.error);
+if (data.status === 'CREDIT_HOLD') {
+lastHoldSoId = data.so_id;
+alertBox.className = 'alert alert-err'; alertBox.style.display = 'block';
+alertBox.innerHTML = <strong>CREDIT HOLD!</strong> ${data.message};
+document.getElementById('btnApproveHold').style.display = 'block';
+} else {
+alertBox.className = 'alert alert-info'; alertBox.style.display = 'block';
+alertBox.innerHTML = <strong>BERHASIL (${data.so_number})!</strong> Total: Rp ${Number(data.grand_total).toLocaleString('id-ID')} | Diskon: Rp ${Number(data.discount_amount).toLocaleString('id-ID')};
+}
+} catch (err) {
+alertBox.className = 'alert alert-err'; alertBox.style.display = 'block'; alertBox.textContent = 'Error: ' + err.message;
+}
+}
+async function approveCreditHold() {
+if (!lastHoldSoId) return;
+const res = await fetch(API_BASE + /api/orders/${lastHoldSoId}/approve-hold, { method: 'POST' });
+const data = await res.json();
+const alertBox = document.getElementById('orderAlert');
+alertBox.className = 'alert alert-info';
+alertBox.innerHTML = <strong>APPROVED (${data.so_number})!</strong> Masuk daftar muat truk & Jurnal terbentuk.;
+document.getElementById('btnApproveHold').style.display = 'none';
+}
+function renderOfflineQueue() {
+const q = JSON.parse(localStorage.getItem('offline_orders') || '[]');
+document.getElementById('offlineQueueCard').style.display = q.length > 0 ? 'block' : 'none';
+document.getElementById('offlineCount').textContent = ${q.length} pesanan tersimpan offline;
+}
+async function syncOfflineOrders() {
+const q = JSON.parse(localStorage.getItem('offline_orders') || '[]');
+for (const item of q) {
+await fetch(API_BASE + '/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
+}
+localStorage.removeItem('offline_orders'); renderOfflineQueue(); alert('Sinkronisasi selesai!');
+}
+async function gateOut(id) {
+const res = await fetch(API_BASE + /api/loading-sheets/${id}/gate-out, { method: 'POST' });
+const data = await res.json();
+alert(Truk ${data.loading_no} BERANGKAT! Stok FEFO terpotong & Jurnal HPP Rp ${Number(data.total_cogs_posted).toLocaleString('id-ID')});
+loadBootstrap();
+}
+async function closeEod(id) {
+const res = await fetch(API_BASE + /api/loading-sheets/${id}/close-eod, { method: 'POST' });
+const data = await res.json();
+alert(Truk Pulang! Audit SLA H+2 On-Time: ${data.audit_sla_h2_on_time} DO.);
+loadBootstrap();
+}
+async function loadAuditReports() {
+const res = await fetch(API_BASE + '/api/audit-reports');
+const data = await res.json();
+document.getElementById('tblSla').innerHTML = data.sla.map(r => <tr><td><strong>${r.do_number}</strong></td><td>${r.customer_name || '-'}</td><td>${r.status}</td><td><strong>${r.sla_status}</strong></td></tr>).join('');
+document.getElementById('tblStocks').innerHTML = data.stocks.map(s => <tr><td><strong>${s.sku}</strong></td><td>${s.batch_no}</td><td>${s.expiry_date.slice(0,10)}</td><td><strong>${Number(s.qty_on_hand_base)}</strong></td></tr>).join('');
+document.getElementById('tblJournals').innerHTML = data.journals.map(j => <tr><td>${j.journal_no}</td><td>${j.account_code} - ${j.account_name}</td><td>${Number(j.debit).toLocaleString('id-ID')}</td><td>${Number(j.credit).toLocaleString('id-ID')}</td></tr>).join('');
+}
+loadBootstrap();
+
+
